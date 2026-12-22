@@ -12,46 +12,74 @@ class PenjualanController extends Controller
     // ==========================================
     public function index()
     {
-        // Mengambil margin penjualan aktif
+        // Mengambil margin aktif melalui VIEW
+        // COLLATE mencegah Illegal mix of collations
         $margin = DB::selectOne("
-            SELECT idmargin_penjualan, persen
-            FROM margin_penjualan
-            WHERE status = 1
-            ORDER BY created_at DESC
+            SELECT *
+            FROM view_margin_penjualan
+            WHERE `Status` COLLATE utf8mb4_unicode_ci =
+                  'Aktif' COLLATE utf8mb4_unicode_ci
+            ORDER BY `No.` DESC
             LIMIT 1
         ");
 
-        $persenMargin = $margin ? $margin->persen : 0;
+        $persenMargin = $margin ? (float) $margin->Persen : 0;
+        $idmargin = $margin ? $margin->{'No.'} : null;
 
-        $idmargin = $margin ? $margin->idmargin_penjualan : null;
+        // Mengambil barang melalui VIEW
+        $semuaBarang = DB::select("
+            SELECT *
+            FROM view_barang
+        ");
 
-        // Mengambil barang aktif beserta harga jual
-        $barang = DB::select("
-            SELECT
-                b.idbarang,
-                b.nama,
-                b.harga AS harga_modal,
-                s.nama_satuan,
+        // Mengambil riwayat stok melalui VIEW
+        $semuaStok = DB::select("
+            SELECT *
+            FROM view_kartu_stok
+            ORDER BY idkartu_stok DESC
+        ");
 
-                fn_harga_jual(b.harga, ?) AS harga_jual,
+        $barang = [];
 
-                COALESCE((
-                    SELECT ks.stock
-                    FROM kartu_stok ks
-                    WHERE ks.idbarang = b.idbarang
-                    ORDER BY ks.idkartu_stok DESC
-                    LIMIT 1
-                ), 0) AS stok
+        foreach ($semuaBarang as $item) {
 
-            FROM barang b
+            // Hanya barang aktif yang ditampilkan
+            if (
+                strtolower(trim((string) $item->Status)) !== 'aktif'
+            ) {
+                continue;
+            }
 
-            JOIN satuan s
-                ON b.idsatuan = s.idsatuan
+            $idbarang = $item->{'No.'};
 
-            WHERE b.status = 1
+            // Menghitung harga jual menggunakan FUNCTION
+            $hasilHarga = DB::selectOne("
+                SELECT fn_harga_jual(?, ?) AS harga_jual
+            ", [
+                $item->Harga,
+                $persenMargin
+            ]);
 
-            ORDER BY b.nama ASC
-        ", [$persenMargin]);
+            // Mencari stok terakhir barang
+            $stokTerakhir = 0;
+
+            foreach ($semuaStok as $stok) {
+                if ((int) $stok->idbarang === (int) $idbarang) {
+                    $stokTerakhir = (int) $stok->stock;
+                    break;
+                }
+            }
+
+            // Menyesuaikan properti dengan Blade
+            $item->idbarang = $idbarang;
+            $item->nama = $item->{'Nama Barang'};
+            $item->harga_modal = $item->Harga;
+            $item->nama_satuan = $item->{'Nama Satuan'};
+            $item->harga_jual = (int) round($hasilHarga->harga_jual);
+            $item->stok = $stokTerakhir;
+
+            $barang[] = $item;
+        }
 
         return view('penjualan.index', compact(
             'barang',
@@ -87,7 +115,8 @@ class PenjualanController extends Controller
                 );
             }
 
-            // Mengambil margin aktif
+            // Mengambil margin aktif dari tabel asli
+            // Status pada tabel margin_penjualan berupa angka
             $margin = DB::selectOne("
                 SELECT idmargin_penjualan, persen
                 FROM margin_penjualan
@@ -158,6 +187,7 @@ class PenjualanController extends Controller
 
                 $stokTersedia = $stok ? (int) $stok->stock : 0;
 
+                // Memastikan stok mencukupi
                 if ($stokTersedia < $jumlah) {
                     throw new \Exception(
                         'Stok ' . $dataBarang->nama .
@@ -180,7 +210,7 @@ class PenjualanController extends Controller
                 ];
             }
 
-            // Menghitung PPN menggunakan Function MySQL
+            // Menghitung PPN menggunakan FUNCTION MySQL
             $hasilPPN = DB::selectOne("
                 SELECT ROUND(fn_hitung_ppn(?)) AS ppn
             ", [$subtotalTotal]);

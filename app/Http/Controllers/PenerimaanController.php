@@ -7,57 +7,59 @@ use Illuminate\Support\Facades\DB;
 
 class PenerimaanController extends Controller
 {
-
-    // MENAMPILKAN DAFTAR PENERIMAAN
+    // 1. MENAMPILKAN DAFTAR PENERIMAAN
     public function index()
     {
+        // Mengambil data penerimaan melalui VIEW
         $penerimaan = DB::select("
-            SELECT
-                p.idpenerimaan,
-                p.idpengadaan,
-                p.created_at,
-                p.status,
-                v.nama_vendor,
-                u.username
-            FROM penerimaan p
-            JOIN pengadaan pg
-                ON p.idpengadaan = pg.idpengadaan
-            JOIN vendor v
-                ON pg.vendor_idvendor = v.idvendor
-            JOIN `user` u
-                ON p.iduser = u.iduser
-            ORDER BY p.created_at DESC
+            SELECT *
+            FROM view_penerimaan
+            ORDER BY created_at DESC
         ");
+
+        // Menyesuaikan nama properti untuk Blade
+        foreach ($penerimaan as $p) {
+            $p->username = $p->nama_petugas;
+        }
 
         return view('penerimaan.index', compact('penerimaan'));
     }
 
 
-
-    // MENAMPILKAN FORM PENERIMAAN
+    // 2. MENAMPILKAN FORM PENERIMAAN
     public function create()
     {
+        // Mengambil data pengadaan melalui VIEW
         $pengadaan = DB::select("
-            SELECT
-                pg.idpengadaan,
-                pg.timestamp,
-                v.nama_vendor
-            FROM pengadaan pg
-            JOIN vendor v
-                ON pg.vendor_idvendor = v.idvendor
-            WHERE EXISTS (
-                SELECT 1
-                FROM detail_pengadaan dp
-                WHERE dp.idpengadaan = pg.idpengadaan
-            )
-            ORDER BY pg.timestamp DESC
+            SELECT *
+            FROM view_pengadaan
+            ORDER BY `timestamp` DESC
         ");
+
+        // Mengambil detail pengadaan melalui VIEW
+        $detailPengadaan = DB::select("
+            SELECT *
+            FROM view_detail_pengadaan
+        ");
+
+        // Hanya menampilkan pengadaan yang memiliki detail barang
+        $pengadaan = array_filter($pengadaan, function ($p) use ($detailPengadaan) {
+            foreach ($detailPengadaan as $d) {
+                if ($d->idpengadaan == $p->idpengadaan) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+
+        $pengadaan = array_values($pengadaan);
 
         return view('penerimaan.create', compact('pengadaan'));
     }
 
 
-    // MENGAMBIL DETAIL PENGADAAN
+    // 3. MENGAMBIL DETAIL PENGADAAN
     public function detailPengadaan($id)
     {
         $detail = DB::select("
@@ -74,25 +76,29 @@ class PenerimaanController extends Controller
                     JOIN penerimaan pt
                         ON dpt.idpenerimaan = pt.idpenerimaan
                     WHERE pt.idpengadaan = dp.idpengadaan
-                      AND dpt.barang_idbarang = dp.idbarang
+                    AND dpt.barang_idbarang = dp.idbarang
                 ), 0) AS sudah_diterima
 
             FROM detail_pengadaan dp
+
             JOIN barang b
                 ON dp.idbarang = b.idbarang
+
             JOIN satuan s
                 ON b.idsatuan = s.idsatuan
 
             WHERE dp.idpengadaan = ?
 
             ORDER BY b.nama ASC
-        ", [$id]);
+        ", [
+            $id
+        ]);
 
         return response()->json($detail);
     }
 
 
-    // MENYIMPAN PENERIMAAN
+    // 4. MENYIMPAN PENERIMAAN
     public function store(Request $request)
     {
         $request->validate([
@@ -104,12 +110,9 @@ class PenerimaanController extends Controller
         ]);
 
         try {
-
             DB::beginTransaction();
 
-
             // CEK USER LOGIN
-
             $iduser = session('iduser');
 
             if (!$iduser) {
@@ -119,14 +122,15 @@ class PenerimaanController extends Controller
             }
 
 
-            // CEK PENGADAAN
-
+            // CEK DATA PENGADAAN
             $pengadaan = DB::selectOne("
                 SELECT idpengadaan
                 FROM pengadaan
                 WHERE idpengadaan = ?
                 FOR UPDATE
-            ", [$request->idpengadaan]);
+            ", [
+                $request->idpengadaan
+            ]);
 
             if (!$pengadaan) {
                 throw new \Exception(
@@ -135,12 +139,10 @@ class PenerimaanController extends Controller
             }
 
 
-            // GABUNGKAN BARANG YANG SAMA
-
+            // MENGGABUNGKAN BARANG YANG SAMA
             $inputBarang = [];
 
             foreach ($request->idbarang as $index => $idbarang) {
-
                 $jumlahTerima = (int) $request->jumlah_terima[$index];
 
                 if ($jumlahTerima < 0) {
@@ -157,8 +159,7 @@ class PenerimaanController extends Controller
             }
 
 
-            // D. VALIDASI BARANG DAN JUMLAH
-
+            // VALIDASI BARANG DAN JUMLAH
             $daftarDetail = [];
 
             foreach ($inputBarang as $idbarang => $jumlahTerima) {
@@ -177,15 +178,16 @@ class PenerimaanController extends Controller
                             JOIN penerimaan pt
                                 ON dpt.idpenerimaan = pt.idpenerimaan
                             WHERE pt.idpengadaan = dp.idpengadaan
-                              AND dpt.barang_idbarang = dp.idbarang
+                            AND dpt.barang_idbarang = dp.idbarang
                         ), 0) AS sudah_diterima
 
                     FROM detail_pengadaan dp
+
                     JOIN barang b
                         ON dp.idbarang = b.idbarang
 
                     WHERE dp.idpengadaan = ?
-                      AND dp.idbarang = ?
+                    AND dp.idbarang = ?
 
                     FOR UPDATE
                 ", [
@@ -210,10 +212,10 @@ class PenerimaanController extends Controller
                     );
                 }
 
+                // Menyimpan detail jika jumlah lebih dari nol
                 if ($jumlahTerima > 0) {
-
                     $subtotal = $jumlahTerima *
-                               (int) $data->harga_satuan;
+                                (int) $data->harga_satuan;
 
                     $daftarDetail[] = [
                         'idbarang' => $idbarang,
@@ -231,10 +233,7 @@ class PenerimaanController extends Controller
             }
 
 
-            // ----------------------------------
-            // E. MEMBUAT ID PENERIMAAN
-            // ----------------------------------
-
+            // MEMBUAT ID PENERIMAAN
             $dataId = DB::selectOne("
                 SELECT COALESCE(MAX(idpenerimaan), 0) + 1 AS idbaru
                 FROM penerimaan
@@ -243,16 +242,12 @@ class PenerimaanController extends Controller
             $idpenerimaan = $dataId->idbaru;
 
 
-            // ----------------------------------
-            // F. MENYIMPAN DATA PENERIMAAN
-            // ----------------------------------
-
+            // MENYIMPAN DATA PENERIMAAN
             // Status awal adalah PROSES (P).
-            // Status akan diperiksa kembali setelah detail disimpan.
+            // Status diperiksa kembali setelah detail disimpan.
 
             DB::insert("
-                INSERT INTO penerimaan
-                (
+                INSERT INTO penerimaan (
                     idpenerimaan,
                     idpengadaan,
                     iduser,
@@ -267,10 +262,7 @@ class PenerimaanController extends Controller
             ]);
 
 
-            // ----------------------------------
-            // G. MENYIMPAN DETAIL PENERIMAAN
-            // ----------------------------------
-
+            // MEMBUAT ID DETAIL PENERIMAAN
             $dataDetailId = DB::selectOne("
                 SELECT COALESCE(MAX(iddetail_penerimaan), 0) + 1 AS idbaru
                 FROM detail_penerimaan
@@ -278,11 +270,11 @@ class PenerimaanController extends Controller
 
             $idDetail = $dataDetailId->idbaru;
 
-            foreach ($daftarDetail as $detail) {
 
+            // MENYIMPAN DETAIL PENERIMAAN
+            foreach ($daftarDetail as $detail) {
                 DB::insert("
-                    INSERT INTO detail_penerimaan
-                    (
+                    INSERT INTO detail_penerimaan (
                         iddetail_penerimaan,
                         idpenerimaan,
                         barang_idbarang,
@@ -300,15 +292,12 @@ class PenerimaanController extends Controller
                     $detail['subtotal']
                 ]);
 
-                // Trigger penambahan stok berjalan otomatis.
+                // Trigger otomatis menambahkan stok
                 $idDetail++;
             }
 
 
-            // ----------------------------------
-            // H. MEMERIKSA STATUS PENERIMAAN
-            // ----------------------------------
-
+            // MEMERIKSA STATUS PENERIMAAN
             // Menghitung apakah masih ada barang
             // yang belum diterima sesuai pesanan.
 
@@ -328,73 +317,54 @@ class PenerimaanController extends Controller
                         ON dpt.idpenerimaan = pt.idpenerimaan
 
                     WHERE pt.idpengadaan = dp.idpengadaan
-                      AND dpt.barang_idbarang = dp.idbarang
+                    AND dpt.barang_idbarang = dp.idbarang
 
                 ), 0) < dp.jumlah
+            ", [
+                $request->idpengadaan
+            ]);
 
-            ", [$request->idpengadaan]);
 
-
-            // Jika masih ada barang yang belum lengkap,
-            // status = PROSES (P).
-            //
-            // Jika semua barang sudah diterima,
-            // status = SELESAI (S).
+            // MENENTUKAN STATUS PENERIMAAN
+            // P = Proses
+            // S = Selesai
 
             if ($cekSisa->jumlah_belum_lengkap > 0) {
-
                 $status = 'P';
-
             } else {
-
                 $status = 'S';
-
             }
 
 
-            // ----------------------------------
-            // I. MEMPERBARUI STATUS PENERIMAAN
-            // ----------------------------------
-
-            // Semua penerimaan dari pengadaan yang sama
-            // mendapatkan status sesuai progres terakhir.
+            // MEMPERBARUI STATUS SELURUH PENERIMAAN
+            // berdasarkan progres pengadaan terakhir.
 
             DB::update("
                 UPDATE penerimaan
-
                 SET status = ?
-
                 WHERE idpengadaan = ?
-
             ", [
                 $status,
                 $request->idpengadaan
             ]);
 
 
-            // ----------------------------------
-            // J. COMMIT TRANSAKSI
-            // ----------------------------------
-
+            // MENYELESAIKAN TRANSAKSI
             DB::commit();
 
             if ($status == 'P') {
-
                 $pesan = 'Penerimaan berhasil disimpan! Status masih PROSES karena masih ada barang yang belum diterima.';
-
             } else {
-
                 $pesan = 'Penerimaan berhasil disimpan! Seluruh barang sudah diterima. Status SELESAI.';
-
             }
 
             return redirect()
                 ->route('penerimaan.index')
                 ->with('success', $pesan);
 
-
         } catch (\Throwable $e) {
 
+            // Membatalkan seluruh proses jika terjadi kesalahan
             DB::rollBack();
 
             return back()
@@ -407,12 +377,12 @@ class PenerimaanController extends Controller
     }
 
 
-    // ==========================================
-    // 5. MENAMPILKAN DETAIL PENERIMAAN DARI SP
-    // ==========================================
+    // 5. MENAMPILKAN DETAIL PENERIMAAN DARI STORED PROCEDURE
     public function detailSP()
     {
-        $data = DB::select("CALL sp_detail_penerimaan()");
+        $data = DB::select("
+            CALL sp_detail_penerimaan()
+        ");
 
         return view('penerimaan.detail-sp', compact('data'));
     }

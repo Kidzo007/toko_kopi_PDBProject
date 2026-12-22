@@ -7,19 +7,23 @@ use Illuminate\Support\Facades\DB;
 
 class RoleController extends Controller
 {
-    // MENAMPILKAN DATA ROLE DARI VIEW
+    // MENAMPILKAN DATA ROLE
     public function index()
     {
         $role = DB::select("
-            SELECT
-                `No.` AS idrole,
-                `Role` AS nama_role
-            FROM view_role
+            SELECT * FROM view_role
             ORDER BY `No.` ASC
         ");
 
+        // MENYESUAIKAN PROPERTI UNTUK BLADE
+        foreach ($role as $r) {
+            $r->idrole = $r->{'No.'};
+            $r->nama_role = $r->Role;
+        }
+
         return view('role.index', compact('role'));
     }
+
 
     // FORM TAMBAH ROLE
     public function create()
@@ -27,7 +31,8 @@ class RoleController extends Controller
         return view('role.create');
     }
 
-    // MENYIMPAN ROLE KE TABEL ASLI
+
+    // MENYIMPAN ROLE
     public function store(Request $request)
     {
         $request->validate([
@@ -36,8 +41,7 @@ class RoleController extends Controller
 
         // CEK NAMA ROLE MELALUI VIEW
         $cek = DB::selectOne("
-            SELECT `No.` AS idrole
-            FROM view_role
+            SELECT * FROM view_role
             WHERE `Role` = ?
         ", [
             $request->nama_role
@@ -48,13 +52,13 @@ class RoleController extends Controller
                 ->with('error', 'Nama role sudah tersedia.');
         }
 
-        // MENGHASILKAN ID ROLE BARU DARI VIEW
+        // MENGAMBIL ID ROLE BARU MELALUI VIEW
         $id = DB::selectOne("
             SELECT COALESCE(MAX(`No.`), 0) + 1 AS idbaru
             FROM view_role
         ");
 
-        // INSERT TETAP KE TABEL ASLI
+        // INSERT KE TABEL ASLI
         DB::insert("
             INSERT INTO `role` (idrole, nama_role)
             VALUES (?, ?)
@@ -67,15 +71,12 @@ class RoleController extends Controller
             ->with('success', 'Role berhasil ditambahkan!');
     }
 
+
     // FORM EDIT ROLE
     public function edit($id)
     {
-        // MENGAMBIL DATA DARI VIEW
         $role = DB::selectOne("
-            SELECT
-                `No.` AS idrole,
-                `Role` AS nama_role
-            FROM view_role
+            SELECT * FROM view_role
             WHERE `No.` = ?
         ", [
             $id
@@ -85,10 +86,15 @@ class RoleController extends Controller
             abort(404);
         }
 
+        // MENYESUAIKAN PROPERTI UNTUK BLADE
+        $role->idrole = $role->{'No.'};
+        $role->nama_role = $role->Role;
+
         return view('role.edit', compact('role'));
     }
 
-    // MEMPERBARUI ROLE KE TABEL ASLI
+
+    // MEMPERBARUI ROLE
     public function update(Request $request, $id)
     {
         $request->validate([
@@ -97,8 +103,7 @@ class RoleController extends Controller
 
         // CEK NAMA ROLE MELALUI VIEW
         $cek = DB::selectOne("
-            SELECT `No.` AS idrole
-            FROM view_role
+            SELECT * FROM view_role
             WHERE `Role` = ?
             AND `No.` != ?
         ", [
@@ -111,7 +116,7 @@ class RoleController extends Controller
                 ->with('error', 'Nama role sudah digunakan.');
         }
 
-        // UPDATE TETAP KE TABEL ASLI
+        // UPDATE KE TABEL ASLI
         DB::update("
             UPDATE `role`
             SET nama_role = ?
@@ -125,7 +130,8 @@ class RoleController extends Controller
             ->with('success', 'Role berhasil diperbarui!');
     }
 
-    // MENGHAPUS ROLE DARI TABEL ASLI
+
+    // MENGHAPUS ROLE
     public function destroy($id)
     {
         try {

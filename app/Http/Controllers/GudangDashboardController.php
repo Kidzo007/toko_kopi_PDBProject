@@ -6,106 +6,150 @@ use Illuminate\Support\Facades\DB;
 
 class GudangDashboardController extends Controller
 {
+    // MENAMPILKAN DASHBOARD GUDANG
     public function index()
     {
-        // TOTAL BARANG
-        $totalBarang = DB::selectOne("
-            SELECT COUNT(*) AS total
-            FROM barang
-        ")->total;
-
-
-        // TOTAL BARANG MASUK
-        $totalMasuk = DB::selectOne("
-            SELECT COALESCE(SUM(masuk), 0) AS total
-            FROM kartu_stok
-        ")->total;
-
-
-        // TOTAL BARANG KELUAR
-        $totalKeluar = DB::selectOne("
-            SELECT COALESCE(SUM(keluar), 0) AS total
-            FROM kartu_stok
-        ")->total;
-
-
-        // TOTAL STOK TERKINI
-        // Mengambil stok terakhir setiap barang
-        $totalStok = DB::selectOne("
-            SELECT COALESCE(SUM(ks.stock), 0) AS total
-            FROM kartu_stok ks
-            WHERE ks.idkartu_stok = (
-                SELECT MAX(k2.idkartu_stok)
-                FROM kartu_stok k2
-                WHERE k2.idbarang = ks.idbarang
-            )
-        ")->total;
-
-
-        // DAFTAR STOK TERKINI SETIAP BARANG
-        $daftarStok = DB::select("
-            SELECT
-                b.idbarang,
-                b.nama,
-                s.nama_satuan,
-                COALESCE(ks.stock, 0) AS stok
-            FROM barang b
-            JOIN satuan s ON b.idsatuan = s.idsatuan
-            LEFT JOIN kartu_stok ks
-                ON ks.idkartu_stok = (
-                    SELECT MAX(k2.idkartu_stok)
-                    FROM kartu_stok k2
-                    WHERE k2.idbarang = b.idbarang
-                )
-            ORDER BY b.nama ASC
+        // Mengambil seluruh barang dari VIEW
+        $semuaBarang = DB::select("
+            SELECT *
+            FROM view_barang
+            ORDER BY `Nama Barang` ASC
         ");
 
-
-        // RIWAYAT STOK TERBARU
+        // Mengambil riwayat kartu stok dari VIEW
         $riwayatStok = DB::select("
-            SELECT
-                ks.idkartu_stok,
-                ks.created_at,
-                ks.jenis_transaksi,
-                ks.masuk,
-                ks.keluar,
-                ks.stock,
-                b.nama
-            FROM kartu_stok ks
-            JOIN barang b ON ks.idbarang = b.idbarang
-            ORDER BY ks.created_at DESC, ks.idkartu_stok DESC
-            LIMIT 10
+            SELECT *
+            FROM view_kartu_stok
+            ORDER BY idkartu_stok DESC
         ");
 
+        // Menghitung jumlah barang
+        $totalBarang = count($semuaBarang);
 
-        // BARANG DENGAN STOK MENIPIS (STOK <= 5)
-        $stokMenipis = DB::select("
-            SELECT
-                b.idbarang,
-                b.nama,
-                s.nama_satuan,
-                COALESCE(ks.stock, 0) AS stok
-            FROM barang b
-            JOIN satuan s ON b.idsatuan = s.idsatuan
-            LEFT JOIN kartu_stok ks
-                ON ks.idkartu_stok = (
-                    SELECT MAX(k2.idkartu_stok)
-                    FROM kartu_stok k2
-                    WHERE k2.idbarang = b.idbarang
-                )
-            WHERE COALESCE(ks.stock, 0) <= 5
-            ORDER BY stok ASC
-        ");
+        // Menyimpan barang aktif
+        $barangAktif = [];
 
+        foreach ($semuaBarang as $item) {
+            if (strtolower(trim((string) $item->Status)) === 'aktif') {
+                $barangAktif[] = $item;
+            }
+        }
+
+        // Menghitung total barang aktif
+        $jumlahBarangAktif = count($barangAktif);
+
+        // Menghitung total barang masuk dan keluar
+        $totalMasuk = 0;
+        $totalKeluar = 0;
+
+        foreach ($riwayatStok as $stok) {
+            $totalMasuk += (int) $stok->masuk;
+            $totalKeluar += (int) $stok->keluar;
+        }
+
+        // Membuat daftar stok barang
+        $daftarStok = [];
+
+        foreach ($barangAktif as $item) {
+            $idbarang = (int) $item->{'No.'};
+
+            $stokTerakhir = 0;
+
+            foreach ($riwayatStok as $stok) {
+                if ((int) $stok->idbarang === $idbarang) {
+                    $stokTerakhir = (int) $stok->stock;
+                    break;
+                }
+            }
+
+            $daftarStok[] = (object) [
+                'idbarang' => $idbarang,
+                'nama' => $item->{'Nama Barang'},
+                'jenis' => $item->{'Jenis Barang'},
+                'nama_satuan' => $item->{'Nama Satuan'},
+                'harga' => $item->Harga,
+                'stok' => $stokTerakhir
+            ];
+        }
+
+        // Menghitung total stok keseluruhan
+        $totalStok = 0;
+
+        foreach ($daftarStok as $item) {
+            $totalStok += $item->stok;
+        }
+
+        // Mengambil barang dengan stok menipis (maksimal 5)
+        $stokMenipis = [];
+
+        foreach ($daftarStok as $item) {
+            if ($item->stok <= 5) {
+                $stokMenipis[] = $item;
+            }
+        }
 
         return view('dashboard.gudang', compact(
             'totalBarang',
+            'jumlahBarangAktif',
             'totalMasuk',
             'totalKeluar',
             'totalStok',
             'daftarStok',
             'riwayatStok',
             'stokMenipis'
+        ));
+    }
+
+    // MENAMPILKAN HALAMAN LIHAT STOK BARANG
+    public function stokBarang()
+    {
+        // Mengambil seluruh barang dari VIEW
+        $semuaBarang = DB::select("
+            SELECT *
+            FROM view_barang
+            ORDER BY `Nama Barang` ASC
+        ");
+
+        // Mengambil riwayat stok dari VIEW
+        $riwayatStok = DB::select("
+            SELECT *
+            FROM view_kartu_stok
+            ORDER BY idkartu_stok DESC
+        ");
+
+        $barang = [];
+
+        foreach ($semuaBarang as $item) {
+
+            // Filter barang aktif melalui PHP
+            if (strtolower(trim((string) $item->Status)) !== 'aktif') {
+                continue;
+            }
+
+            $idbarang = (int) $item->{'No.'};
+
+            $stokTerakhir = 0;
+
+            foreach ($riwayatStok as $stok) {
+                if ((int) $stok->idbarang === $idbarang) {
+                    $stokTerakhir = (int) $stok->stock;
+                    break;
+                }
+            }
+
+            $barang[] = (object) [
+                'idbarang' => $idbarang,
+                'nama' => $item->{'Nama Barang'},
+                'jenis' => $item->{'Jenis Barang'},
+                'nama_satuan' => $item->{'Nama Satuan'},
+                'harga' => $item->Harga,
+                'stok' => $stokTerakhir
+            ];
+        }
+
+        return view('gudang.stok', compact(
+            'barang',
+            'riwayatStok'
         ));
     }
 }

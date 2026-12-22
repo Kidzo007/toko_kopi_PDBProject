@@ -7,66 +7,86 @@ use Illuminate\Support\Facades\DB;
 
 class KartuStokController extends Controller
 {
-
+    // ==========================================
     // 1. MENAMPILKAN RIWAYAT KARTU STOK
+    // ==========================================
     public function index(Request $request)
     {
-        $keyword = $request->input('keyword');
+        $keyword = trim((string) $request->input('keyword'));
 
-        $sql = "
-            SELECT
-                ks.idkartu_stok,
-                ks.idbarang,
-                b.nama AS nama_barang,
-                s.nama_satuan,
-                ks.jenis_transaksi,
-                ks.masuk,
-                ks.keluar,
-                ks.stock,
-                ks.created_at,
-                ks.idtransaksi
-            FROM kartu_stok ks
-            JOIN barang b
-                ON ks.idbarang = b.idbarang
-            JOIN satuan s
-                ON b.idsatuan = s.idsatuan
-        ";
+        // Mengambil riwayat stok melalui VIEW
+        $semuaStok = DB::select("
+            SELECT *
+            FROM view_kartu_stok
+            ORDER BY idkartu_stok DESC
+        ");
 
-        $bindings = [];
+        // Mengambil data barang melalui VIEW
+        $semuaBarang = DB::select("
+            SELECT *
+            FROM view_barang
+        ");
 
-        if (!empty($keyword)) {
-            $sql .= "
-                WHERE b.nama LIKE ?
-                OR CAST(ks.idtransaksi AS CHAR) LIKE ?
-            ";
+        // Membuat daftar satuan berdasarkan ID barang
+        $dataBarang = [];
 
-            $bindings[] = "%{$keyword}%";
-            $bindings[] = "%{$keyword}%";
+        foreach ($semuaBarang as $barang) {
+            $idbarang = (int) $barang->{'No.'};
+
+            $dataBarang[$idbarang] = [
+                'nama_barang' => $barang->{'Nama Barang'},
+                'nama_satuan' => $barang->{'Nama Satuan'}
+            ];
         }
 
-        $sql .= "
-            ORDER BY ks.idkartu_stok DESC
-        ";
+        $kartuStok = [];
+        $daftarBarang = [];
 
-        $kartuStok = DB::select($sql, $bindings);
+        $totalMasuk = 0;
+        $totalKeluar = 0;
 
-        // Menghitung jumlah jenis barang
-        $jumlahBarang = DB::selectOne("
-            SELECT COUNT(DISTINCT idbarang) AS total
-            FROM kartu_stok
-        ");
+        foreach ($semuaStok as $stok) {
 
-        // Menghitung total barang masuk
-        $totalMasuk = DB::selectOne("
-            SELECT COALESCE(SUM(masuk), 0) AS total
-            FROM kartu_stok
-        ");
+            $idbarang = (int) $stok->idbarang;
 
-        // Menghitung total barang keluar
-        $totalKeluar = DB::selectOne("
-            SELECT COALESCE(SUM(keluar), 0) AS total
-            FROM kartu_stok
-        ");
+            $namaBarang = $dataBarang[$idbarang]['nama_barang'] ?? '-';
+            $namaSatuan = $dataBarang[$idbarang]['nama_satuan'] ?? '-';
+
+            $stok->nama_barang = $namaBarang;
+            $stok->nama_satuan = $namaSatuan;
+
+            $totalMasuk += (int) $stok->masuk;
+            $totalKeluar += (int) $stok->keluar;
+
+            $daftarBarang[$idbarang] = true;
+
+            // Filter pencarian dilakukan di PHP
+            if ($keyword !== '') {
+                $cocokNama = stripos($namaBarang, $keyword) !== false;
+                $cocokTransaksi = stripos(
+                    (string) $stok->idtransaksi,
+                    $keyword
+                ) !== false;
+
+                if (!$cocokNama && !$cocokTransaksi) {
+                    continue;
+                }
+            }
+
+            $kartuStok[] = $stok;
+        }
+
+        $jumlahBarang = (object) [
+            'total' => count($daftarBarang)
+        ];
+
+        $totalMasuk = (object) [
+            'total' => $totalMasuk
+        ];
+
+        $totalKeluar = (object) [
+            'total' => $totalKeluar
+        ];
 
         return view('kartu_stok.index', compact(
             'kartuStok',
@@ -78,29 +98,60 @@ class KartuStokController extends Controller
     }
 
 
-
-    // MENAMPILKAN STOK TERAKHIR SETIAP BARANG
-
+    // ==========================================
+    // 2. MENAMPILKAN STOK TERAKHIR SETIAP BARANG
+    // ==========================================
     public function stokBarang()
     {
-        $stokBarang = DB::select("
-            SELECT
-                b.idbarang,
-                b.nama,
-                s.nama_satuan,
-                COALESCE((
-                    SELECT ks.stock
-                    FROM kartu_stok ks
-                    WHERE ks.idbarang = b.idbarang
-                    ORDER BY ks.idkartu_stok DESC
-                    LIMIT 1
-                ), 0) AS stok_terakhir
-            FROM barang b
-            JOIN satuan s
-                ON b.idsatuan = s.idsatuan
-            WHERE b.status = 1
-            ORDER BY b.nama ASC
+        // Mengambil seluruh barang melalui VIEW
+        // Tidak menggunakan WHERE Status = 'Aktif'
+        $semuaBarang = DB::select("
+            SELECT *
+            FROM view_barang
+            ORDER BY `Nama Barang` ASC
         ");
+
+        // Mengambil seluruh riwayat stok melalui VIEW
+        $semuaStok = DB::select("
+            SELECT *
+            FROM view_kartu_stok
+            ORDER BY idkartu_stok DESC
+        ");
+
+        // Menyimpan stok terakhir setiap barang
+        $stokTerakhir = [];
+
+        foreach ($semuaStok as $stok) {
+            $idbarang = (int) $stok->idbarang;
+
+            // Karena data sudah diurutkan DESC,
+            // data pertama adalah stok terbaru.
+            if (!array_key_exists($idbarang, $stokTerakhir)) {
+                $stokTerakhir[$idbarang] = (int) $stok->stock;
+            }
+        }
+
+        $stokBarang = [];
+
+        foreach ($semuaBarang as $barang) {
+
+            // Filter barang aktif dilakukan di PHP
+            $status = strtolower(trim((string) $barang->Status));
+
+            if ($status !== 'aktif') {
+                continue;
+            }
+
+            $idbarang = (int) $barang->{'No.'};
+
+            // Menyesuaikan nama properti dengan Blade
+            $stokBarang[] = (object) [
+                'idbarang' => $idbarang,
+                'nama' => $barang->{'Nama Barang'},
+                'nama_satuan' => $barang->{'Nama Satuan'},
+                'stok_terakhir' => $stokTerakhir[$idbarang] ?? 0
+            ];
+        }
 
         return view('kartu_stok.stok', compact('stokBarang'));
     }

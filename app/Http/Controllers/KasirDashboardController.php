@@ -11,60 +11,57 @@ class KasirDashboardController extends Controller
         // TOTAL SELURUH TRANSAKSI
         $totalTransaksi = DB::selectOne("
             SELECT COUNT(*) AS total
-            FROM penjualan
+            FROM view_penjualan
         ")->total;
-
 
         // TRANSAKSI HARI INI
         $transaksiHariIni = DB::selectOne("
             SELECT COUNT(*) AS total
-            FROM penjualan
+            FROM view_penjualan
             WHERE DATE(created_at) = CURDATE()
         ")->total;
-
 
         // TOTAL PENJUALAN HARI INI
         $penjualanHariIni = DB::selectOne("
             SELECT COALESCE(SUM(total_nilai), 0) AS total
-            FROM penjualan
+            FROM view_penjualan
             WHERE DATE(created_at) = CURDATE()
         ")->total;
-
 
         // TOTAL PENDAPATAN KESELURUHAN
         $totalPendapatan = DB::selectOne("
             SELECT COALESCE(SUM(total_nilai), 0) AS total
-            FROM penjualan
+            FROM view_penjualan
         ")->total;
-
 
         // 10 TRANSAKSI TERBARU
         $transaksiTerbaru = DB::select("
-            SELECT
-                p.idpenjualan,
-                p.created_at,
-                p.total_nilai,
-                u.username
-            FROM penjualan p
-            JOIN `user` u ON p.iduser = u.iduser
-            ORDER BY p.created_at DESC
+            SELECT *
+            FROM view_penjualan
+            ORDER BY created_at DESC
             LIMIT 10
         ");
 
+        // MENYESUAIKAN NAMA KOLOM VIEW DENGAN BLADE
+        foreach ($transaksiTerbaru as $transaksi) {
+            $transaksi->username = $transaksi->nama_kasir;
+        }
 
-        // DAFTAR BARANG
+        // DAFTAR BARANG AKTIF
         $daftarBarang = DB::select("
-            SELECT
-                b.idbarang,
-                b.nama,
-                b.harga,
-                s.nama_satuan
-            FROM barang b
-            JOIN satuan s ON b.idsatuan = s.idsatuan
-            WHERE b.status = 1
-            ORDER BY b.nama ASC
+            SELECT *
+            FROM view_barang
+            WHERE Status = 'Aktif'
+            ORDER BY `Nama Barang` ASC
         ");
 
+        // MENYESUAIKAN NAMA KOLOM VIEW DENGAN BLADE
+        foreach ($daftarBarang as $barang) {
+            $barang->idbarang = $barang->{'No.'};
+            $barang->nama = $barang->{'Nama Barang'};
+            $barang->harga = $barang->Harga;
+            $barang->nama_satuan = $barang->{'Nama Satuan'};
+        }
 
         return view('dashboard.kasir', compact(
             'totalTransaksi',

@@ -10,18 +10,20 @@ class MarginPenjualanController extends Controller
     // MENAMPILKAN DATA MARGIN
     public function index()
     {
-        // Mengambil data dari VIEW MARGIN PENJUALAN
         $margin = DB::select("
-            SELECT
-                `No.` AS idmargin_penjualan,
-                `Persen` AS persen,
-                `Nama User` AS username,
-                `Dibuat` AS created_at,
-                `Status` AS status,
-                `Update` AS updated_at
-            FROM view_margin_penjualan
+            SELECT * FROM view_margin_penjualan
             ORDER BY `No.` ASC
         ");
+
+        // Menyesuaikan nama properti untuk Blade
+        foreach ($margin as $m) {
+            $m->idmargin_penjualan = $m->{'No.'};
+            $m->persen = $m->Persen;
+            $m->username = $m->{'Nama User'};
+            $m->created_at = $m->Dibuat;
+            $m->status = $m->Status;
+            $m->updated_at = $m->Update;
+        }
 
         return view('margin.index', compact('margin'));
     }
@@ -30,13 +32,15 @@ class MarginPenjualanController extends Controller
     // FORM TAMBAH
     public function create()
     {
-        // Mengambil data user dari VIEW USER
         $user = DB::select("
-            SELECT
-                `No.` AS iduser,
-                `Nama User` AS username
-            FROM view_user
+            SELECT * FROM view_user
         ");
+
+        // Menyesuaikan nama properti untuk Blade
+        foreach ($user as $u) {
+            $u->iduser = $u->{'No.'};
+            $u->username = $u->{'Nama User'};
+        }
 
         return view('margin.create', compact('user'));
     }
@@ -51,12 +55,13 @@ class MarginPenjualanController extends Controller
             'status' => 'required|in:0,1'
         ]);
 
-        // Memeriksa user melalui VIEW USER
+        // Memeriksa user melalui VIEW
         $cekUser = DB::selectOne("
-            SELECT `No.` AS iduser
-            FROM view_user
+            SELECT * FROM view_user
             WHERE `No.` = ?
-        ", [$request->iduser]);
+        ", [
+            $request->iduser
+        ]);
 
         if (!$cekUser) {
             return back()->withInput()
@@ -122,27 +127,31 @@ class MarginPenjualanController extends Controller
     public function edit($id)
     {
         /*
-         * Mengambil data dari tabel asli.
-         * VIEW margin tidak menyediakan iduser dan
-         * status numerik yang dibutuhkan form edit.
+         * Mengambil data dari tabel asli karena
+         * VIEW margin tidak menyediakan iduser
+         * dan status numerik untuk form edit.
          */
         $margin = DB::selectOne("
             SELECT *
             FROM margin_penjualan
             WHERE idmargin_penjualan = ?
-        ", [$id]);
+        ", [
+            $id
+        ]);
 
         if (!$margin) {
             abort(404);
         }
 
-        // Mengambil daftar user melalui VIEW USER
+        // Mengambil daftar user melalui VIEW
         $user = DB::select("
-            SELECT
-                `No.` AS iduser,
-                `Nama User` AS username
-            FROM view_user
+            SELECT * FROM view_user
         ");
+
+        foreach ($user as $u) {
+            $u->iduser = $u->{'No.'};
+            $u->username = $u->{'Nama User'};
+        }
 
         return view('margin.edit', compact('margin', 'user'));
     }
@@ -157,24 +166,26 @@ class MarginPenjualanController extends Controller
             'status' => 'required|in:0,1'
         ]);
 
-        // Memeriksa data margin
+        // Memeriksa data margin melalui VIEW
         $cekMargin = DB::selectOne("
-            SELECT idmargin_penjualan
-            FROM margin_penjualan
-            WHERE idmargin_penjualan = ?
-        ", [$id]);
+            SELECT * FROM view_margin_penjualan
+            WHERE `No.` = ?
+        ", [
+            $id
+        ]);
 
         if (!$cekMargin) {
             return redirect()->route('margin.index')
                 ->with('error', 'Data margin tidak ditemukan.');
         }
 
-        // Memeriksa user melalui VIEW USER
+        // Memeriksa user melalui VIEW
         $cekUser = DB::selectOne("
-            SELECT `No.` AS iduser
-            FROM view_user
+            SELECT * FROM view_user
             WHERE `No.` = ?
-        ", [$request->iduser]);
+        ", [
+            $request->iduser
+        ]);
 
         if (!$cekUser) {
             return back()->withInput()
@@ -195,7 +206,9 @@ class MarginPenjualanController extends Controller
                             updated_at = NOW()
                         WHERE status = 1
                         AND idmargin_penjualan != ?
-                    ", [$id]);
+                    ", [
+                        $id
+                    ]);
 
                 }
 
@@ -237,7 +250,9 @@ class MarginPenjualanController extends Controller
             DB::delete("
                 DELETE FROM margin_penjualan
                 WHERE idmargin_penjualan = ?
-            ", [$id]);
+            ", [
+                $id
+            ]);
 
             return redirect()->route('margin.index')
                 ->with('success', 'Margin penjualan berhasil dihapus!');

@@ -7,23 +7,35 @@ use Illuminate\Support\Facades\DB;
 
 class VendorController extends Controller
 {
-    // MENAMPILKAN DATA VENDOR DARI VIEW
+    // ==========================================
+    // MENAMPILKAN DATA VENDOR
+    // ==========================================
+
     public function index()
     {
         $vendor = DB::select("
-            SELECT * FROM view_vendor
+            SELECT *
+            FROM view_vendor
         ");
 
         return view('vendor.index', compact('vendor'));
     }
 
+
+    // ==========================================
     // FORM TAMBAH VENDOR
+    // ==========================================
+
     public function create()
     {
         return view('vendor.create');
     }
 
-    // MENYIMPAN DATA VENDOR KE TABEL ASLI
+
+    // ==========================================
+    // MENYIMPAN DATA VENDOR
+    // ==========================================
+
     public function store(Request $request)
     {
         $request->validate([
@@ -32,16 +44,20 @@ class VendorController extends Controller
             'status' => 'required|in:A,N'
         ]);
 
-        // MENCARI ID BARU MELALUI VIEW
+        // Mengambil ID berikutnya dari VIEW
         $id = DB::selectOne("
             SELECT COALESCE(MAX(`No.`), 0) + 1 AS idbaru
             FROM view_vendor
         ");
 
-        // INSERT KE TABEL ASLI
+        // INSERT tetap dilakukan ke tabel asli
         DB::insert("
-            INSERT INTO vendor
-            (idvendor, nama_vendor, badan_hukum, status)
+            INSERT INTO vendor (
+                idvendor,
+                nama_vendor,
+                badan_hukum,
+                status
+            )
             VALUES (?, ?, ?, ?)
         ", [
             $id->idbaru,
@@ -50,19 +66,23 @@ class VendorController extends Controller
             $request->status
         ]);
 
-        return redirect()->route('vendor.index')
+        return redirect()
+            ->route('vendor.index')
             ->with('success', 'Vendor berhasil ditambahkan!');
     }
 
-    // FORM EDIT VENDOR DARI VIEW
+
+    // ==========================================
+    // FORM EDIT VENDOR
+    // ==========================================
+
     public function edit($id)
     {
         $vendor = DB::selectOne("
-            SELECT * FROM view_vendor
+            SELECT *
+            FROM view_vendor
             WHERE `No.` = ?
-        ", [
-            $id
-        ]);
+        ", [$id]);
 
         if (!$vendor) {
             abort(404);
@@ -71,7 +91,11 @@ class VendorController extends Controller
         return view('vendor.edit', compact('vendor'));
     }
 
-    // MEMPERBARUI DATA VENDOR KE TABEL ASLI
+
+    // ==========================================
+    // MEMPERBARUI DATA VENDOR
+    // ==========================================
+
     public function update(Request $request, $id)
     {
         $request->validate([
@@ -82,7 +106,8 @@ class VendorController extends Controller
 
         DB::update("
             UPDATE vendor
-            SET nama_vendor = ?,
+            SET
+                nama_vendor = ?,
                 badan_hukum = ?,
                 status = ?
             WHERE idvendor = ?
@@ -93,29 +118,35 @@ class VendorController extends Controller
             $id
         ]);
 
-        return redirect()->route('vendor.index')
+        return redirect()
+            ->route('vendor.index')
             ->with('success', 'Vendor berhasil diperbarui!');
     }
 
-    // MENGHAPUS DATA VENDOR DARI TABEL ASLI
+
+    // ==========================================
+    // MENGHAPUS DATA VENDOR
+    // ==========================================
+
     public function destroy($id)
     {
         try {
-
             DB::delete("
                 DELETE FROM vendor
                 WHERE idvendor = ?
-            ", [
-                $id
-            ]);
+            ", [$id]);
 
-            return redirect()->route('vendor.index')
+            return redirect()
+                ->route('vendor.index')
                 ->with('success', 'Vendor berhasil dihapus!');
 
         } catch (\Illuminate\Database\QueryException $e) {
-
-            return redirect()->route('vendor.index')
-                ->with('error', 'Vendor tidak bisa dihapus karena masih digunakan dalam pengadaan.');
+            return redirect()
+                ->route('vendor.index')
+                ->with(
+                    'error',
+                    'Vendor tidak bisa dihapus karena masih digunakan dalam pengadaan.'
+                );
         }
     }
 }
