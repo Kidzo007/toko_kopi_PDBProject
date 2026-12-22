@@ -26,17 +26,11 @@ class AuthController extends Controller
             'password' => 'required'
         ]);
 
-        // Mencari user berdasarkan username
+        // Mengambil data user dari VIEW database
         $user = DB::selectOne("
-            SELECT
-                u.iduser,
-                u.username,
-                u.password,
-                u.idrole,
-                r.nama_role
-            FROM `user` u
-            JOIN `role` r ON u.idrole = r.idrole
-            WHERE u.username = ?
+            SELECT *
+            FROM view_auth_login
+            WHERE username = ?
         ", [$request->username]);
 
         // Jika username tidak ditemukan
@@ -68,8 +62,7 @@ class AuthController extends Controller
                          ->withInput();
         }
 
-        // Jika password lama masih teks biasa,
-        // ubah menjadi hash setelah login berhasil.
+        // Mengubah password teks biasa menjadi hash
         if (!$isHashed) {
             DB::update("
                 UPDATE `user`

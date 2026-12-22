@@ -10,33 +10,37 @@ class MarginPenjualanController extends Controller
     // MENAMPILKAN DATA MARGIN
     public function index()
     {
+        // Mengambil data dari VIEW MARGIN PENJUALAN
         $margin = DB::select("
             SELECT
-                m.idmargin_penjualan,
-                m.iduser,
-                u.username,
-                m.created_at,
-                m.persen,
-                m.status,
-                m.updated_at
-            FROM margin_penjualan m
-            JOIN user u ON m.iduser = u.iduser
-            ORDER BY m.idmargin_penjualan ASC
+                `No.` AS idmargin_penjualan,
+                `Persen` AS persen,
+                `Nama User` AS username,
+                `Dibuat` AS created_at,
+                `Status` AS status,
+                `Update` AS updated_at
+            FROM view_margin_penjualan
+            ORDER BY `No.` ASC
         ");
 
         return view('margin.index', compact('margin'));
     }
 
+
     // FORM TAMBAH
     public function create()
     {
+        // Mengambil data user dari VIEW USER
         $user = DB::select("
-            SELECT iduser, username
-            FROM user
+            SELECT
+                `No.` AS iduser,
+                `Nama User` AS username
+            FROM view_user
         ");
 
         return view('margin.create', compact('user'));
     }
+
 
     // SIMPAN DATA
     public function store(Request $request)
@@ -47,10 +51,12 @@ class MarginPenjualanController extends Controller
             'status' => 'required|in:0,1'
         ]);
 
-        $cekUser = DB::selectOne(
-            "SELECT iduser FROM user WHERE iduser = ?",
-            [$request->iduser]
-        );
+        // Memeriksa user melalui VIEW USER
+        $cekUser = DB::selectOne("
+            SELECT `No.` AS iduser
+            FROM view_user
+            WHERE `No.` = ?
+        ", [$request->iduser]);
 
         if (!$cekUser) {
             return back()->withInput()
@@ -80,7 +86,7 @@ class MarginPenjualanController extends Controller
                     FROM margin_penjualan
                 ");
 
-                // Menambahkan margin baru
+                // INSERT ke tabel asli
                 DB::insert("
                     INSERT INTO margin_penjualan
                     (
@@ -111,25 +117,36 @@ class MarginPenjualanController extends Controller
         }
     }
 
+
     // FORM EDIT
     public function edit($id)
     {
-        $margin = DB::selectOne(
-            "SELECT * FROM margin_penjualan WHERE idmargin_penjualan = ?",
-            [$id]
-        );
+        /*
+         * Mengambil data dari tabel asli.
+         * VIEW margin tidak menyediakan iduser dan
+         * status numerik yang dibutuhkan form edit.
+         */
+        $margin = DB::selectOne("
+            SELECT *
+            FROM margin_penjualan
+            WHERE idmargin_penjualan = ?
+        ", [$id]);
 
         if (!$margin) {
             abort(404);
         }
 
+        // Mengambil daftar user melalui VIEW USER
         $user = DB::select("
-            SELECT iduser, username
-            FROM user
+            SELECT
+                `No.` AS iduser,
+                `Nama User` AS username
+            FROM view_user
         ");
 
         return view('margin.edit', compact('margin', 'user'));
     }
+
 
     // UPDATE DATA
     public function update(Request $request, $id)
@@ -140,6 +157,7 @@ class MarginPenjualanController extends Controller
             'status' => 'required|in:0,1'
         ]);
 
+        // Memeriksa data margin
         $cekMargin = DB::selectOne("
             SELECT idmargin_penjualan
             FROM margin_penjualan
@@ -151,10 +169,12 @@ class MarginPenjualanController extends Controller
                 ->with('error', 'Data margin tidak ditemukan.');
         }
 
-        $cekUser = DB::selectOne(
-            "SELECT iduser FROM user WHERE iduser = ?",
-            [$request->iduser]
-        );
+        // Memeriksa user melalui VIEW USER
+        $cekUser = DB::selectOne("
+            SELECT `No.` AS iduser
+            FROM view_user
+            WHERE `No.` = ?
+        ", [$request->iduser]);
 
         if (!$cekUser) {
             return back()->withInput()
@@ -165,7 +185,7 @@ class MarginPenjualanController extends Controller
 
             DB::transaction(function () use ($request, $id) {
 
-                // Jika margin yang diedit akan diaktifkan,
+                // Jika margin yang diedit diaktifkan,
                 // nonaktifkan semua margin aktif lainnya.
                 if ($request->status == 1) {
 
@@ -179,10 +199,11 @@ class MarginPenjualanController extends Controller
 
                 }
 
-                // Update data margin yang dipilih
+                // UPDATE ke tabel asli
                 DB::update("
                     UPDATE margin_penjualan
-                    SET iduser = ?,
+                    SET
+                        iduser = ?,
                         persen = ?,
                         status = ?,
                         updated_at = NOW()
@@ -206,11 +227,13 @@ class MarginPenjualanController extends Controller
         }
     }
 
+
     // HAPUS DATA
     public function destroy($id)
     {
         try {
 
+            // DELETE ke tabel asli
             DB::delete("
                 DELETE FROM margin_penjualan
                 WHERE idmargin_penjualan = ?

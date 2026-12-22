@@ -106,18 +106,23 @@
 
         <div class="card-body">
 
-            <form action="{{ route('vendor.update', $vendor->idvendor) }}" method="POST">
+            <form action="{{ route('vendor.update', $vendor->{'No.'}) }}" method="POST">
+
                 @csrf
                 @method('PUT')
+
+                {{-- ID VENDOR --}}
 
                 <div class="mb-3">
                     <label class="form-label fw-semibold">ID Vendor</label>
 
                     <input type="text"
                            class="form-control"
-                           value="{{ $vendor->idvendor }}"
+                           value="{{ $vendor->{'No.'} }}"
                            readonly>
                 </div>
+
+                {{-- NAMA VENDOR --}}
 
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Nama Vendor</label>
@@ -125,36 +130,59 @@
                     <input type="text"
                            name="nama_vendor"
                            class="form-control"
-                           value="{{ old('nama_vendor', $vendor->nama_vendor) }}"
+                           value="{{ old('nama_vendor', $vendor->{'Nama Vendor'}) }}"
+                           maxlength="100"
                            required>
                 </div>
+
+                {{-- BADAN HUKUM --}}
 
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Badan Hukum</label>
 
+                    @php
+                        $badanHukum = old(
+                            'badan_hukum',
+                            in_array($vendor->{'Badan Hukum'}, ['Y', 'Ya', 'Berbadan Hukum'])
+                                ? 'Y'
+                                : 'N'
+                        );
+                    @endphp
+
                     <select name="badan_hukum" class="form-select" required>
 
-                        <option value="Y" {{ old('badan_hukum', $vendor->badan_hukum) == 'Y' ? 'selected' : '' }}>
+                        <option value="Y" {{ $badanHukum == 'Y' ? 'selected' : '' }}>
                             Ya, Berbadan Hukum
                         </option>
 
-                        <option value="N" {{ old('badan_hukum', $vendor->badan_hukum) == 'N' ? 'selected' : '' }}>
+                        <option value="N" {{ $badanHukum == 'N' ? 'selected' : '' }}>
                             Tidak Berbadan Hukum
                         </option>
 
                     </select>
                 </div>
 
+                {{-- STATUS --}}
+
                 <div class="mb-4">
                     <label class="form-label fw-semibold">Status</label>
 
+                    @php
+                        $statusVendor = old(
+                            'status',
+                            in_array($vendor->Status, ['A', 'Aktif', '1'])
+                                ? 'A'
+                                : 'N'
+                        );
+                    @endphp
+
                     <select name="status" class="form-select" required>
 
-                        <option value="A" {{ old('status', $vendor->status) == 'A' ? 'selected' : '' }}>
+                        <option value="A" {{ $statusVendor == 'A' ? 'selected' : '' }}>
                             Aktif
                         </option>
 
-                        <option value="N" {{ old('status', $vendor->status) == 'N' ? 'selected' : '' }}>
+                        <option value="N" {{ $statusVendor == 'N' ? 'selected' : '' }}>
                             Nonaktif
                         </option>
 

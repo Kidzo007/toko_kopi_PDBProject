@@ -8,10 +8,8 @@ class ManagerDashboardController extends Controller
 {
     public function index()
     {
-        // =================================
-        // STATISTIK MASTER
-        // =================================
 
+        // STATISTIK MASTER
         $totalBarang = DB::selectOne("
             SELECT COUNT(*) AS total FROM barang
         ")->total;
@@ -25,9 +23,7 @@ class ManagerDashboardController extends Controller
         ")->total;
 
 
-        // =================================
         // STATISTIK TRANSAKSI
-        // =================================
 
         $totalPenjualan = DB::selectOne("
             SELECT COUNT(*) AS total FROM penjualan
@@ -38,9 +34,7 @@ class ManagerDashboardController extends Controller
         ")->total;
 
 
-        // =================================
         // TOTAL PENDAPATAN PENJUALAN
-        // =================================
 
         $pendapatan = DB::selectOne("
             SELECT COALESCE(SUM(total_nilai), 0) AS total
@@ -48,9 +42,7 @@ class ManagerDashboardController extends Controller
         ")->total;
 
 
-        // =================================
         // TOTAL NILAI PENGADAAN
-        // =================================
 
         $nilaiPengadaan = DB::selectOne("
             SELECT COALESCE(SUM(total_nilai), 0) AS total
@@ -58,9 +50,7 @@ class ManagerDashboardController extends Controller
         ")->total;
 
 
-        // =================================
         // 5 TRANSAKSI PENJUALAN TERBARU
-        // =================================
 
         $penjualanTerbaru = DB::select("
             SELECT
@@ -75,9 +65,7 @@ class ManagerDashboardController extends Controller
         ");
 
 
-        // =================================
         // 5 PENGADAAN TERBARU
-        // =================================
 
         $pengadaanTerbaru = DB::select("
             SELECT

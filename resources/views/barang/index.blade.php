@@ -182,6 +182,7 @@
                             @forelse($barang as $index => $b)
 
                                 <tr>
+
                                     <td>{{ $index + 1 }}</td>
 
                                     <td class="fw-semibold">
@@ -198,19 +199,33 @@
                                         @endif
                                     </td>
 
-                                    <td>{{ $b->nama_satuan }}</td>
+                                    <td>
+                                        {{ $b->nama_satuan }}
+                                    </td>
 
                                     <td>
                                         Rp {{ number_format($b->harga, 0, ',', '.') }}
                                     </td>
 
+                                    {{-- STATUS BARANG --}}
+
                                     <td>
-                                        @if($b->status == 1)
-                                            <span class="badge bg-success">Aktif</span>
+                                        @if($b->status == 'Aktif')
+                                            <span class="badge bg-success">
+                                                Aktif
+                                            </span>
+                                        @elseif($b->status == 'Non Aktif')
+                                            <span class="badge bg-secondary">
+                                                Nonaktif
+                                            </span>
                                         @else
-                                            <span class="badge bg-secondary">Nonaktif</span>
+                                            <span class="badge bg-secondary">
+                                                Tidak Diketahui
+                                            </span>
                                         @endif
                                     </td>
+
+                                    {{-- TOMBOL AKSI --}}
 
                                     <td>
 
@@ -234,6 +249,7 @@
                                         </form>
 
                                     </td>
+
                                 </tr>
 
                             @empty
@@ -251,6 +267,8 @@
                     </table>
 
                 </div>
+
+                {{-- TOTAL BARANG --}}
 
                 <div class="text-muted small">
                     Total barang: {{ count($barang) }} data

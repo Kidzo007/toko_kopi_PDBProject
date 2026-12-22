@@ -90,8 +90,11 @@
     ]);
 @endphp
 
+{{-- NAVBAR --}}
+
 <nav class="navbar navbar-dark shadow-sm">
     <div class="container-fluid px-4">
+
         <span class="navbar-brand text-white">
             ☕ TOKO KOPI - MASTER VENDOR
         </span>
@@ -99,15 +102,19 @@
         <span class="text-white">
             {{ session('username') }}
         </span>
+
     </div>
 </nav>
 
 <div class="container-fluid px-4 py-4">
 
+    {{-- HEADER --}}
+
     <div class="d-flex justify-content-between align-items-center mb-4">
 
         <div>
             <h2 class="page-title mb-2">Data Vendor</h2>
+
             <p class="text-muted mb-0">
                 Manajemen master vendor toko kopi.
             </p>
@@ -128,6 +135,8 @@
         </div>
 
     </div>
+
+    {{-- NOTIFIKASI --}}
 
     @if(session('success'))
         <div class="alert alert-success">
@@ -150,6 +159,8 @@
             </ul>
         </div>
     @endif
+
+    {{-- TABEL VENDOR --}}
 
     <div class="card">
 
@@ -181,34 +192,55 @@
                         @forelse($vendor as $index => $v)
 
                             <tr>
-                                <td>{{ $index + 1 }}</td>
 
-                                <td>{{ $v->nama_vendor }}</td>
+                                {{-- NOMOR VENDOR --}}
 
                                 <td>
-                                    @if($v->badan_hukum == 'Y')
+                                    {{ $v->{'No.'} }}
+                                </td>
+
+                                {{-- NAMA VENDOR --}}
+
+                                <td>
+                                    {{ $v->{'Nama Vendor'} }}
+                                </td>
+
+                                {{-- BADAN HUKUM --}}
+
+                                <td>
+                                    @if(in_array($v->{'Badan Hukum'}, ['Y', 'Berbadan Hukum']))
                                         Berbadan Hukum
                                     @else
                                         Tidak Berbadan Hukum
                                     @endif
                                 </td>
 
+                                {{-- STATUS VENDOR --}}
+
                                 <td>
-                                    @if($v->status == 'A')
-                                        <span class="badge bg-success">Aktif</span>
+                                    @if(in_array($v->Status, ['A', 'Aktif']))
+                                        <span class="badge bg-success">
+                                            Aktif
+                                        </span>
                                     @else
-                                        <span class="badge bg-danger">Nonaktif</span>
+                                        <span class="badge bg-danger">
+                                            Nonaktif
+                                        </span>
                                     @endif
                                 </td>
 
+                                {{-- AKSI --}}
+
                                 @if($bolehKelola)
+
                                     <td>
-                                        <a href="{{ route('vendor.edit', $v->idvendor) }}"
+
+                                        <a href="{{ route('vendor.edit', $v->{'No.'}) }}"
                                            class="btn btn-warning btn-sm">
                                             Edit
                                         </a>
 
-                                        <form action="{{ route('vendor.destroy', $v->idvendor) }}"
+                                        <form action="{{ route('vendor.destroy', $v->{'No.'}) }}"
                                               method="POST"
                                               class="d-inline"
                                               onsubmit="return confirm('Yakin ingin menghapus vendor ini?')">
@@ -221,7 +253,9 @@
                                             </button>
 
                                         </form>
+
                                     </td>
+
                                 @endif
 
                             </tr>
@@ -244,7 +278,8 @@
             </div>
 
             <p class="text-muted mb-0">
-                Total vendor: <strong>{{ count($vendor) }} data</strong>
+                Total vendor:
+                <strong>{{ count($vendor) }} data</strong>
             </p>
 
         </div>

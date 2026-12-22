@@ -7,25 +7,23 @@ use Illuminate\Support\Facades\DB;
 
 class VendorController extends Controller
 {
-    // MENAMPILKAN DATA VENDOR
+    // MENAMPILKAN DATA VENDOR DARI VIEW
     public function index()
     {
         $vendor = DB::select("
-            SELECT idvendor, nama_vendor, badan_hukum, status
-            FROM vendor
-            ORDER BY idvendor ASC
+            SELECT * FROM view_vendor
         ");
 
         return view('vendor.index', compact('vendor'));
     }
 
-    // FORM TAMBAH
+    // FORM TAMBAH VENDOR
     public function create()
     {
         return view('vendor.create');
     }
 
-    // MENYIMPAN DATA VENDOR
+    // MENYIMPAN DATA VENDOR KE TABEL ASLI
     public function store(Request $request)
     {
         $request->validate([
@@ -34,11 +32,13 @@ class VendorController extends Controller
             'status' => 'required|in:A,N'
         ]);
 
+        // MENCARI ID BARU MELALUI VIEW
         $id = DB::selectOne("
-            SELECT COALESCE(MAX(idvendor), 0) + 1 AS idbaru
-            FROM vendor
+            SELECT COALESCE(MAX(`No.`), 0) + 1 AS idbaru
+            FROM view_vendor
         ");
 
+        // INSERT KE TABEL ASLI
         DB::insert("
             INSERT INTO vendor
             (idvendor, nama_vendor, badan_hukum, status)
@@ -54,13 +54,15 @@ class VendorController extends Controller
             ->with('success', 'Vendor berhasil ditambahkan!');
     }
 
-    // FORM EDIT
+    // FORM EDIT VENDOR DARI VIEW
     public function edit($id)
     {
-        $vendor = DB::selectOne(
-            "SELECT * FROM vendor WHERE idvendor = ?",
-            [$id]
-        );
+        $vendor = DB::selectOne("
+            SELECT * FROM view_vendor
+            WHERE `No.` = ?
+        ", [
+            $id
+        ]);
 
         if (!$vendor) {
             abort(404);
@@ -69,7 +71,7 @@ class VendorController extends Controller
         return view('vendor.edit', compact('vendor'));
     }
 
-    // MEMPERBARUI DATA
+    // MEMPERBARUI DATA VENDOR KE TABEL ASLI
     public function update(Request $request, $id)
     {
         $request->validate([
@@ -95,14 +97,17 @@ class VendorController extends Controller
             ->with('success', 'Vendor berhasil diperbarui!');
     }
 
-    // MENGHAPUS DATA
+    // MENGHAPUS DATA VENDOR DARI TABEL ASLI
     public function destroy($id)
     {
         try {
-            DB::delete(
-                "DELETE FROM vendor WHERE idvendor = ?",
-                [$id]
-            );
+
+            DB::delete("
+                DELETE FROM vendor
+                WHERE idvendor = ?
+            ", [
+                $id
+            ]);
 
             return redirect()->route('vendor.index')
                 ->with('success', 'Vendor berhasil dihapus!');

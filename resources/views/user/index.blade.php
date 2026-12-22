@@ -72,8 +72,11 @@
 
 <body>
 
+{{-- NAVBAR --}}
+
 <nav class="navbar navbar-dark shadow-sm">
     <div class="container-fluid px-4">
+
         <span class="navbar-brand text-white">
             ☕ TOKO KOPI - MASTER USER
         </span>
@@ -81,20 +84,26 @@
         <span class="text-white">
             {{ session('username') }}
         </span>
+
     </div>
 </nav>
 
 <div class="container-fluid px-4 py-4">
 
+    {{-- HEADER --}}
+
     <div class="d-flex justify-content-between align-items-center mb-4">
+
         <div>
             <h2 class="page-title mb-2">Data User</h2>
+
             <p class="text-muted mb-0">
                 Manajemen data pengguna sistem toko kopi.
             </p>
         </div>
 
         <div class="d-flex gap-2">
+
             <a href="{{ route('dashboard.administrator') }}" class="btn btn-secondary">
                 ← Kembali ke Dashboard
             </a>
@@ -102,8 +111,12 @@
             <a href="{{ route('user.create') }}" class="btn btn-tambah">
                 + Tambah User
             </a>
+
         </div>
+
     </div>
+
+    {{-- NOTIFIKASI --}}
 
     @if(session('success'))
         <div class="alert alert-success">
@@ -120,12 +133,16 @@
     @if($errors->any())
         <div class="alert alert-danger">
             <ul class="mb-0">
+
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
+
             </ul>
         </div>
     @endif
+
+    {{-- TABEL USER --}}
 
     <div class="card">
 
@@ -136,6 +153,7 @@
         <div class="card-body">
 
             <div class="table-responsive">
+
                 <table class="table table-bordered table-hover align-middle mb-3">
 
                     <thead>
@@ -149,45 +167,78 @@
                     </thead>
 
                     <tbody>
+
                         @forelse($user as $index => $u)
+
                             <tr>
-                                <td>{{ $index + 1 }}</td>
-                                <td>{{ $u->iduser }}</td>
-                                <td>{{ $u->username }}</td>
+
+                                {{-- NOMOR URUT --}}
+
+                                <td>
+                                    {{ $index + 1 }}
+                                </td>
+
+                                {{-- ID USER DARI VIEW --}}
+
+                                <td>
+                                    {{ $u->{'No.'} }}
+                                </td>
+
+                                {{-- USERNAME DARI VIEW --}}
+
+                                <td>
+                                    {{ $u->{'Nama User'} }}
+                                </td>
+
+                                {{-- ROLE DARI VIEW --}}
+
                                 <td>
                                     <span class="badge bg-primary">
-                                        {{ $u->nama_role }}
+                                        {{ $u->Role }}
                                     </span>
                                 </td>
+
+                                {{-- AKSI --}}
+
                                 <td>
-                                    <a href="{{ route('user.edit', $u->iduser) }}"
+
+                                    <a href="{{ route('user.edit', $u->{'No.'}) }}"
                                        class="btn btn-warning btn-sm">
                                         Edit
                                     </a>
 
-                                    <form action="{{ route('user.destroy', $u->iduser) }}"
+                                    <form action="{{ route('user.destroy', $u->{'No.'}) }}"
                                           method="POST"
                                           class="d-inline"
                                           onsubmit="return confirm('Yakin ingin menghapus user ini?')">
+
                                         @csrf
                                         @method('DELETE')
 
                                         <button type="submit" class="btn btn-danger btn-sm">
                                             Hapus
                                         </button>
+
                                     </form>
+
                                 </td>
+
                             </tr>
+
                         @empty
+
                             <tr>
                                 <td colspan="5" class="text-center text-muted">
                                     Belum ada data user.
                                 </td>
                             </tr>
+
                         @endforelse
+
                     </tbody>
 
                 </table>
+
             </div>
 
             <p class="text-muted mb-0">

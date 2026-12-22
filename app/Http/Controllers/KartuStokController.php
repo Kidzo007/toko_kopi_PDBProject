@@ -7,9 +7,8 @@ use Illuminate\Support\Facades\DB;
 
 class KartuStokController extends Controller
 {
-    // ==========================================
+
     // 1. MENAMPILKAN RIWAYAT KARTU STOK
-    // ==========================================
     public function index(Request $request)
     {
         $keyword = $request->input('keyword');
@@ -79,9 +78,9 @@ class KartuStokController extends Controller
     }
 
 
-    // ==========================================
-    // 2. MENAMPILKAN STOK TERAKHIR SETIAP BARANG
-    // ==========================================
+
+    // MENAMPILKAN STOK TERAKHIR SETIAP BARANG
+
     public function stokBarang()
     {
         $stokBarang = DB::select("

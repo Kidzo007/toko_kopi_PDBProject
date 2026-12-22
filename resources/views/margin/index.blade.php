@@ -168,6 +168,7 @@
                                 <th>Tanggal Dibuat</th>
                                 <th>Terakhir Update</th>
                                 <th>Status</th>
+
                                 @if($role == 'Administrator')
                                     <th width="160">Aksi</th>
                                 @endif
@@ -189,17 +190,35 @@
                                         {{ number_format($m->persen, 2, ',', '.') }}%
                                     </td>
 
-                                    <td>{{ $m->created_at }}</td>
-
-                                    <td>{{ $m->updated_at }}</td>
+                                    <td>
+                                        {{ $m->created_at }}
+                                    </td>
 
                                     <td>
-                                        @if($m->status == 1)
-                                            <span class="badge bg-success">Aktif</span>
+                                        {{ $m->updated_at }}
+                                    </td>
+
+                                    {{-- STATUS MARGIN --}}
+
+                                    <td>
+                                        @if($m->status == 'Aktif')
+                                            <span class="badge bg-success">
+                                                Aktif
+                                            </span>
+
+                                        @elseif($m->status == 'Non Aktif')
+                                            <span class="badge bg-secondary">
+                                                Nonaktif
+                                            </span>
+
                                         @else
-                                            <span class="badge bg-secondary">Nonaktif</span>
+                                            <span class="badge bg-secondary">
+                                                {{ $m->status }}
+                                            </span>
                                         @endif
                                     </td>
+
+                                    {{-- AKSI ADMINISTRATOR --}}
 
                                     @if($role == 'Administrator')
                                         <td>

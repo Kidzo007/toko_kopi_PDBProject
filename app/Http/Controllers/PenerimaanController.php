@@ -7,9 +7,8 @@ use Illuminate\Support\Facades\DB;
 
 class PenerimaanController extends Controller
 {
-    // ==========================================
-    // 1. MENAMPILKAN DAFTAR PENERIMAAN
-    // ==========================================
+
+    // MENAMPILKAN DAFTAR PENERIMAAN
     public function index()
     {
         $penerimaan = DB::select("
@@ -34,9 +33,8 @@ class PenerimaanController extends Controller
     }
 
 
-    // ==========================================
-    // 2. MENAMPILKAN FORM PENERIMAAN
-    // ==========================================
+
+    // MENAMPILKAN FORM PENERIMAAN
     public function create()
     {
         $pengadaan = DB::select("
@@ -59,9 +57,7 @@ class PenerimaanController extends Controller
     }
 
 
-    // ==========================================
-    // 3. MENGAMBIL DETAIL PENGADAAN
-    // ==========================================
+    // MENGAMBIL DETAIL PENGADAAN
     public function detailPengadaan($id)
     {
         $detail = DB::select("
@@ -96,9 +92,7 @@ class PenerimaanController extends Controller
     }
 
 
-    // ==========================================
-    // 4. MENYIMPAN PENERIMAAN
-    // ==========================================
+    // MENYIMPAN PENERIMAAN
     public function store(Request $request)
     {
         $request->validate([
@@ -114,9 +108,7 @@ class PenerimaanController extends Controller
             DB::beginTransaction();
 
 
-            // ----------------------------------
-            // A. CEK USER LOGIN
-            // ----------------------------------
+            // CEK USER LOGIN
 
             $iduser = session('iduser');
 
@@ -127,9 +119,7 @@ class PenerimaanController extends Controller
             }
 
 
-            // ----------------------------------
-            // B. CEK PENGADAAN
-            // ----------------------------------
+            // CEK PENGADAAN
 
             $pengadaan = DB::selectOne("
                 SELECT idpengadaan
@@ -145,9 +135,7 @@ class PenerimaanController extends Controller
             }
 
 
-            // ----------------------------------
-            // C. GABUNGKAN BARANG YANG SAMA
-            // ----------------------------------
+            // GABUNGKAN BARANG YANG SAMA
 
             $inputBarang = [];
 
@@ -169,9 +157,7 @@ class PenerimaanController extends Controller
             }
 
 
-            // ----------------------------------
             // D. VALIDASI BARANG DAN JUMLAH
-            // ----------------------------------
 
             $daftarDetail = [];
 
